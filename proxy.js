@@ -4,9 +4,6 @@ const { createProxyMiddleware, responseInterceptor } = require('http-proxy-middl
 const cors = require('cors');
 const path = require('path');
 
-// In-memory cache for static assets
-const assetCache = new Map();
-
 const app = express();
 app.set('trust proxy', 1);
 const EMBED_HOST = process.env.EMBED_HOST || 'http://localhost:9090';
@@ -59,30 +56,6 @@ app.get('/minusx.css', (req, res) => {
 //   res.sendFile(__dirname + '/temp_logo.svg');
 // });
 
-// Check cache first for static assets
-app.use('/', (req, res, next) => {
-  const contentType = req.headers.accept || '';
-  const isStaticAsset = req.url.endsWith('.js') || req.url.endsWith('.css') ||
-    req.url.endsWith('.js.map') || req.url.endsWith('.css.map') ||
-    req.url.endsWith('.woff') || req.url.endsWith('.woff2') || 
-    req.url.endsWith('.ttf') || req.url.endsWith('.eot') ||
-    contentType.includes('text/css') || contentType.includes('application/javascript');
-  
-  if (isStaticAsset && assetCache.has(req.url)) {
-    const cached = assetCache.get(req.url);
-    console.log('📦 Serving from cache:', req.url);
-    
-    // Set browser cache headers
-    res.setHeader('Cache-Control', 'public, max-age=3600');
-    res.setHeader('Expires', new Date(Date.now() + 3600000).toUTCString());
-    res.setHeader('Content-Type', cached.contentType);
-    
-    return res.send(cached.data);
-  }
-  
-  next();
-});
-
 // Reject PUT and DELETE requests to /api/dashboard/:id with 403
 app.put('/api/dashboard/:id', (req, res) => {
   res.status(403).json({ error: 'Dashboard updates are not allowed' });
@@ -99,50 +72,7 @@ app.use('/', createProxyMiddleware({
   on: {
    proxyRes: responseInterceptor(async (responseBuffer, proxyRes, req, res) => {
       const contentType = proxyRes.headers['content-type'] || '';
-      console.log('Content type for url', req.url, 'is', contentType)
-      
-      // Cache static assets in memory
-      const isStaticAsset = contentType.includes('application/javascript') || 
-        contentType.includes('text/javascript') || 
-        contentType.includes('text/css') ||
-        contentType.startsWith('font/') ||
-        req.url.endsWith('.js') || 
-        req.url.endsWith('.css') ||
-        req.url.endsWith('.js.map') ||
-        req.url.endsWith('.css.map') ||
-        req.url.endsWith('.woff') || 
-        req.url.endsWith('.woff2') || 
-        req.url.endsWith('.ttf') || 
-        req.url.endsWith('.eot');
-        
-      if (isStaticAsset) {
-        console.log('💾 Caching asset:', req.url);
-        assetCache.set(req.url, {
-          data: responseBuffer,
-          contentType: contentType,
-          timestamp: Date.now()
-        });
-        
-        // Set browser cache headers
-        res.setHeader('Cache-Control', 'public, max-age=3600');
-        res.setHeader('Expires', new Date(Date.now() + 3600000).toUTCString());
-      }
-
-      // Handle JWT cookie setting for /auth/sso requests
-      if (req.url.startsWith('/auth/sso')) {
-        const mx_jwt = req.query.mx_jwt;
-        if (mx_jwt) {
-          console.log('🔐 Setting mx_jwt cookie for /auth/sso');
-          res.cookie('mx_jwt', mx_jwt, {
-            httpOnly: false,
-            secure: true,
-            sameSite: 'None'
-          });
-        }
-      }
-
       if (contentType.includes('text/html')) {
-        console.log('🔧 Intercepting HTML response', req.url);
         let response = responseBuffer.toString('utf8');
         console.log('🔧 Intercepting HTML response, done');
 
