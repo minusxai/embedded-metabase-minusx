@@ -2,14 +2,8 @@
 
 require('dotenv').config();
 const express = require("express");
-const session = require("express-session");
-const jwt = require("jsonwebtoken");
 
 const METABASE_SITE_URL = process.env.PROXY_URL || "http://localhost:9091";
-const METABASE_JWT_SHARED_SECRET = process.env.METABASE_JWT_SHARED_SECRET;
-const MX_JWT_SHARED_SECRET = process.env.MX_JWT_SHARED_SECRET;
-// const METABASE_DASHBOARD_PATH = process.env.METABASE_DASHBOARD_PATH || "/dashboard/1-e-commerce-insights";
-// const METABASE_EDITOR_PATH = process.env.METABASE_EDITOR_PATH || "/question/139-demo-mbql/notebook";
 const mods = "header=false&action_buttons=false&top_nav=false&side_nav=false";
 
 // Demo pages configuration
@@ -42,55 +36,7 @@ const demoPages = [
 
 var app = (module.exports = express());
 
-app.use(express.urlencoded({ extended: false }));
-app.use(express.static('.'));
-
-// Configure session middleware
-app.use(session({
-  resave: false,
-  saveUninitialized: false,
-  secret: 'shhhh, very secret',
-}));
-
-
-// Mock user database for development
-const users = [
-  {
-    firstName: 'Rene',
-    lastName: 'Mueller',
-    email: 'rene2@minusx.ai',
-    accountId: 28,
-    accountName: 'Customer-Acme',
-  }
-];
-
-
-// JWT token signing function
-const signUserToken = (user) =>
-  jwt.sign(
-    {
-      email: user.email,
-      first_name: user.firstName,
-      last_name: user.lastName,
-      account_id: user.accountId,
-      groups: [user.accountName],
-      exp: Math.round(Date.now() / 1000) + 60 * 10, // 10 minute expiration
-    },
-    METABASE_JWT_SHARED_SECRET
-  );
-
-// MX JWT token signing function
-const signMXToken = (username) =>
-  jwt.sign(
-    {
-    //   username, // username is supported as well
-      email: `${username}@domain.com`, // OR email should be provided
-      exp: Math.round(Date.now() / 1000) + 60 * 10, // 10 minute expiration
-    },
-    MX_JWT_SHARED_SECRET
-  );
-
-
+app.use("/imgs", express.static(__dirname + "/imgs"));
 
 app.get("/", function (req, res) {
     res.redirect("/dashboard");
@@ -98,46 +44,29 @@ app.get("/", function (req, res) {
 
 demoPages.forEach(page => {
     app.get(page.path, function (req, res) {
-        res.send(generatePage(req, page.iframePath, page.path.replace('/', '')));
+        res.send(generatePage(page.iframePath, page.path.replace('/', '')));
     });
 });
 
 app.get("/question/:id?", function (req, res) {
-    const questionId = req.params.id;
-    const hash = decodeURIComponent(req.query.hash || "");
-    
-    let directUrl;
-    if (questionId && questionId.trim()) {
-        directUrl = `${METABASE_SITE_URL}/question/${questionId}`;
-    } else if (hash) {
-        directUrl = `${METABASE_SITE_URL}/question#${hash}`;
-    } else {
-        directUrl = `${METABASE_SITE_URL}/question`;
-    }
-    
-    res.send(generatePage(req, directUrl, 'question', true));
+    const id = req.params.id;
+    const path = id ? '/question/' + encodeURIComponent(id) : '/question';
+    const url = new URL(path, METABASE_SITE_URL);
+    if (!id && typeof req.query.hash === 'string') url.hash = req.query.hash;
+    res.send(generatePage(url.pathname + url.hash, 'question'));
 });
 
-// SSO route for Metabase authentication
+// Older bookmarks reach the same view using the user's own Metabase session.
 app.get('/sso/metabase', (req, res) => {
-  // Auto-login as first user for development (no session checking)
-  if (!req.session.user) {
-    req.session.user = users[0]; // Use Rene as default user
-  }
-  // Create username from email
-  const username = req.session.user.email.split('@')[0];
-  
-  const ssoUrl = new URL('/auth/sso', METABASE_SITE_URL);
-  ssoUrl.searchParams.set('jwt', signUserToken(req.session.user));
-  ssoUrl.searchParams.set('mx_jwt', signMXToken(username));
-  ssoUrl.searchParams.set('return_to', `${req.query.return_to ?? '/'}?${mods}`);
-  
-  res.redirect(ssoUrl);
+    const page = demoPages.find(page => page.iframePath === req.query.return_to);
+    if (!page) return res.sendStatus(404);
+    res.redirect(page.path);
 });
 
-
-const generatePage = (req, urlOrPath, activeMenuItem, isDirectUrl = false) => {
-    const iframeUrl = isDirectUrl ? urlOrPath : `/sso/metabase?return_to=${urlOrPath}`;
+const generatePage = (path, activeMenuItem) => {
+    const url = new URL(path, METABASE_SITE_URL);
+    url.search = mods;
+    const iframeUrl = url.href.replaceAll('&', '&amp;').replaceAll('"', '&quot;');
     return `<!DOCTYPE html>
 <html lang="en">
     <head>
