@@ -6,7 +6,8 @@
   "scripts": {
     "server": "nodemon server.js",
     "proxy": "nodemon proxy.js",
-    "proxy-mxdev": "NODE_ENV=MX_DEV nodemon proxy.js"
+    "proxy-mxdev": "NODE_ENV=MX_DEV nodemon proxy.js",
+    "test": "node --test test/*.test.js"
   },
   "author": "",
   "license": "ISC",
@@ -16,6 +17,7 @@
     "dotenv": "^17.2.0",
     "ejs": "^3.1.9",
     "express": "^4.18.2",
+    "express-rate-limit": "^8.7.5",
     "http-proxy-middleware": "^3.0.5",
     "path": "^0.12.7",
     "pbkdf2-password": "^1.2.1"

@@ -34,7 +34,9 @@ const demoPages = [
   }
 ];
 
+const { limitPublicRequests } = require('./ingress');
 var app = (module.exports = express());
+limitPublicRequests(app);
 
 app.use("/imgs", express.static(__dirname + "/imgs"));
 

@@ -112,3 +112,16 @@ The proxy server acts as an intelligent middleware between your application and 
 ### Authentication
 
 The demo displays the configured Metabase instance in an iframe. Each viewer signs in through the normal application login flows. The demo server requires no signing credentials.
+
+## Request limits
+
+The demo server and the proxy each accept 300 requests per minute per client.
+This includes page assets, API calls and requests with cookies. Further requests
+receive HTTP 429 with a `Retry-After` header. Each running process counts its own
+requests. IPv6 clients share a counter within a /56 prefix.
+
+By default the client address is the direct connection peer. Behind a reverse
+proxy, set `TRUSTED_PROXY_CIDRS` to the exact addresses or CIDRs of your proxy
+hops on both services. Configure the ingress proxy to overwrite or append the
+observed client address to `X-Forwarded-For`. Only list networks you control.
+With the default setting, clients behind one proxy share that proxy's allowance.
