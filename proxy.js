@@ -4,8 +4,9 @@ const { createProxyMiddleware, responseInterceptor } = require('http-proxy-middl
 const cors = require('cors');
 const path = require('path');
 
+const { limitPublicRequests } = require('./ingress');
 const app = express();
-app.set('trust proxy', 1);
+limitPublicRequests(app);
 const EMBED_HOST = process.env.EMBED_HOST || 'http://localhost:9090';
 const TARGET = process.env.TARGET || 'https://minusx.metabaseapp.com';
 const EXTENSION_TARGET = process.env.EXTENSION_TARGET || 'https://web.minusxapi.com/extension-build';
@@ -130,6 +131,9 @@ app.use('/', createProxyMiddleware({
   },
 }));
 
-app.listen(9091, () => {
-  console.log('🚀 Proxy running at http://localhost:9091');
-});
+module.exports = app;
+if (require.main === module) {
+  app.listen(9091, () => {
+    console.log('🚀 Proxy running at http://localhost:9091');
+  });
+}

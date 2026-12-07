@@ -8,6 +8,7 @@ services:
     restart: unless-stopped
     environment:
       - NODE_ENV=production
+      - TRUSTED_PROXY_CIDRS=${TRUSTED_PROXY_CIDRS:-}
       - PORT=9090
       - PROXY_URL=${PROXY_URL}
       - METABASE_DASHBOARD_PATH=${METABASE_DASHBOARD_PATH}
@@ -24,5 +25,6 @@ services:
       - "9091:9091"
     environment:
       - NODE_ENV=production
+      - TRUSTED_PROXY_CIDRS=${TRUSTED_PROXY_CIDRS:-}
       - TARGET=${TARGET}
       - EXTENSION_TARGET=${EXTENSION_TARGET}
